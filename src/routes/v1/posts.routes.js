@@ -1,0 +1,21 @@
+const express = require('express');
+const router = express.Router();
+const { protect } = require('../../middleware/auth.middleware');
+const {
+  createPost, 
+  getFeed, 
+  getPost, 
+  deletePost, 
+  getExplore,
+  toggleLike
+} = require('../../controllers/post.controller');
+
+// IMPORTANT: Specific named routes MUST come before /:id to avoid being matched as IDs
+router.get('/feed', protect, getFeed);
+router.get('/explore', protect, getExplore);
+router.get('/:id', getPost);
+router.post('/', protect, createPost);
+router.post('/:id/like', protect, toggleLike);
+router.delete('/:id', protect, deletePost);
+
+module.exports = router;
