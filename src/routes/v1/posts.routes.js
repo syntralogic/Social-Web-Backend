@@ -5,6 +5,7 @@ const {
   createPost, 
   getFeed, 
   getPost, 
+  updatePost,  // ✅ ADD THIS
   deletePost, 
   getExplore,
   toggleLike
@@ -15,6 +16,7 @@ router.get('/feed', protect, getFeed);
 router.get('/explore', protect, getExplore);
 router.get('/:id', getPost);
 router.post('/', protect, createPost);
+router.put('/:id', protect, updatePost);  // ✅ ADD THIS - Update post
 router.post('/:id/like', protect, toggleLike);
 router.delete('/:id', protect, deletePost);
 

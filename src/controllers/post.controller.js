@@ -14,7 +14,7 @@ const saveBase64Media = async (base64String, postId) => {
     let base64Data = base64String;
     let mimeType = 'image/jpeg';
     
-    if (base64String.includes(',')) {
+    if (base64String && base64String.includes(',')) {
       const parts = base64String.split(',');
       const header = parts[0];
       base64Data = parts[1];
@@ -29,17 +29,11 @@ const saveBase64Media = async (base64String, postId) => {
     }
     
     let fileExtension = 'jpg';
-    if (mimeType.includes('image')) {
-      if (mimeType.includes('jpeg')) fileExtension = 'jpg';
-      else if (mimeType.includes('png')) fileExtension = 'png';
-      else if (mimeType.includes('gif')) fileExtension = 'gif';
-      else if (mimeType.includes('webp')) fileExtension = 'webp';
-    } else if (mimeType.includes('video')) {
-      if (mimeType.includes('mp4')) fileExtension = 'mp4';
-      else if (mimeType.includes('quicktime')) fileExtension = 'mov';
-      else if (mimeType.includes('webm')) fileExtension = 'webm';
-      else fileExtension = 'mp4';
-    }
+    if (mimeType.includes('jpeg')) fileExtension = 'jpg';
+    else if (mimeType.includes('png')) fileExtension = 'png';
+    else if (mimeType.includes('gif')) fileExtension = 'gif';
+    else if (mimeType.includes('webp')) fileExtension = 'webp';
+    else if (mimeType.includes('mp4')) fileExtension = 'mp4';
     
     const filename = `${postId}_${Date.now()}.${fileExtension}`;
     const filepath = path.join(uploadDir, filename);
@@ -47,7 +41,7 @@ const saveBase64Media = async (base64String, postId) => {
     const buffer = Buffer.from(base64Data, 'base64');
     fs.writeFileSync(filepath, buffer);
     
-    console.log(`✅ File saved: ${filename} (${(buffer.length / (1024 * 1024)).toFixed(2)}MB)`);
+    console.log(`✅ Media saved: ${filename} (${(buffer.length / (1024 * 1024)).toFixed(2)}MB)`);
     
     return `/uploads/${filename}`;
   } catch (error) {
@@ -279,6 +273,68 @@ const getPost = async (req, res, next) => {
   }
 };
 
+// ✅ ADD THIS NEW FUNCTION - Update post (preserve media)
+const updatePost = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { content } = req.body;
+    const userId = req.user.id;
+
+    // Find the post and check ownership
+    const post = await prisma.post.findFirst({
+      where: { 
+        id, 
+        authorId: userId, 
+        isDeleted: false 
+      },
+      include: {
+        media: true
+      }
+    });
+
+    if (!post) {
+      return next(new ApiError(404, 'Post not found or you are not the author'));
+    }
+
+    // Update only the content, preserve media
+    const updatedPost = await prisma.post.update({
+      where: { id },
+      data: { 
+        content: content.trim() 
+      },
+      include: {
+        author: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            avatar: true
+          }
+        },
+        media: true,
+        _count: { select: { likes: true, comments: true, shares: true } }
+      }
+    });
+
+    // Check if user liked the post
+    let isLiked = false;
+    const likeRecord = await prisma.postLike.findUnique({
+      where: { userId_postId: { userId, postId: id } }
+    });
+    isLiked = !!likeRecord;
+
+    const transformedPost = transformPost(updatedPost, isLiked);
+
+    res.json({
+      success: true,
+      data: transformedPost
+    });
+  } catch (error) {
+    console.error('Update post error:', error);
+    next(error);
+  }
+};
+
 const deletePost = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -415,6 +471,7 @@ module.exports = {
   createPost,
   getFeed,
   getPost,
+  updatePost,  // ✅ ADD THIS
   deletePost,
   getExplore,
   toggleLike
