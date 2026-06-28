@@ -1,17 +1,21 @@
 {
-  "name": "new-folder",
+  "name": "social-backend",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+
     "socket": "node socket/index.js",
     "socket:dev": "nodemon socket/index.js",
+
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "prisma:seed": "node prisma/seed.js",
+
     "worker": "node src/jobs/worker.js"
   },
   "keywords": [],
