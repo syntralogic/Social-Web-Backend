@@ -1,5 +1,6 @@
 const { prisma } = require('../config/database');
 const { ApiError } = require('../middleware/errorHandler.middleware');
+const { emitNotification } = require('../../socket');
 
 // @desc    Like a post
 // @route   POST /api/v1/likes/post/:postId
@@ -58,14 +59,25 @@ const likePost = async (req, res, next) => {
     
     // Create notification for post author
     if (post.authorId !== userId) {
-      await prisma.notification.create({
+      const notif = await prisma.notification.create({
         data: {
           userId: post.authorId,
-          type: 'like',
+          type: 'LIKE',
           actorId: userId,
           postId,
           message: `${req.user.fullName} liked your post`
         }
+      });
+
+      // Emit real-time notification if author is online
+      const io = req.app.get('io');
+      emitNotification(io, post.authorId, {
+        id:        notif.id,
+        type:      'LIKE',
+        message:   notif.message,
+        actorId:   userId,
+        postId,
+        createdAt: notif.createdAt,
       });
     }
     
@@ -176,14 +188,25 @@ const likeComment = async (req, res, next) => {
     
     // Create notification for comment author
     if (comment.authorId !== userId) {
-      await prisma.notification.create({
+      const notif = await prisma.notification.create({
         data: {
           userId: comment.authorId,
-          type: 'like',
+          type: 'LIKE',
           actorId: userId,
           postId: comment.postId,
           message: `${req.user.fullName} liked your comment`
         }
+      });
+
+      // Emit real-time notification if author is online
+      const io = req.app.get('io');
+      emitNotification(io, comment.authorId, {
+        id:        notif.id,
+        type:      'LIKE',
+        message:   notif.message,
+        actorId:   userId,
+        postId:    comment.postId,
+        createdAt: notif.createdAt,
       });
     }
     

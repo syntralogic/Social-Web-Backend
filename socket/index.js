@@ -188,4 +188,16 @@ function initSocket(server) {
   return io;
 }
 
-module.exports = { initSocket, onlineUsers };
+// ── Helper: emit a real-time notification to a user if they are online ────────
+// Call this from any controller after creating a DB notification.
+// Usage:
+//   const { emitNotification } = require('../../socket');
+//   emitNotification(io, recipientUserId, { id, type, message, actorId, createdAt });
+function emitNotification(io, userId, payload) {
+  const socketId = onlineUsers.get(userId);
+  if (io && socketId) {
+    io.to(socketId).emit('notification:new', payload);
+  }
+}
+
+module.exports = { initSocket, onlineUsers, emitNotification };

@@ -1,5 +1,6 @@
 const { prisma } = require('../config/database');
 const { ApiError } = require('../middleware/errorHandler.middleware');
+const { emitNotification } = require('../../socket');
 
 // @desc    Add a comment to a post
 // @route   POST /api/v1/comments
@@ -46,6 +47,29 @@ const addComment = async (req, res, next) => {
       where: { id: postId },
       data: { commentsCount: { increment: 1 } }
     });
+
+    // Notify post author (if not self-commenting)
+    if (post.authorId !== userId) {
+      const notif = await prisma.notification.create({
+        data: {
+          userId:  post.authorId,
+          type:    'COMMENT',
+          actorId: userId,
+          postId,
+          message: `${req.user.fullName} commented on your post`,
+        }
+      });
+
+      const io = req.app.get('io');
+      emitNotification(io, post.authorId, {
+        id:        notif.id,
+        type:      'COMMENT',
+        message:   notif.message,
+        actorId:   userId,
+        postId,
+        createdAt: notif.createdAt,
+      });
+    }
 
     res.status(201).json({
       success: true,
