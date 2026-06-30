@@ -3,55 +3,11 @@ const jwt = require('jsonwebtoken');
 const { validationResult } = require('express-validator');
 const { prisma } = require('../config/database');
 const { ApiError } = require('../middleware/errorHandler.middleware');
-const fs = require('fs');
-const path = require('path');
+const { uploadBase64ToCloudinary } = require('../utils/cloudinary');
 
-// Ensure uploads directory exists
-const uploadDir = path.join(process.cwd(), 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-  console.log('📁 Uploads directory created at:', uploadDir);
-}
-
-// Helper function to save base64 image
+// Upload a base64 avatar/cover image to Cloudinary
 const saveBase64Image = async (base64String, userId, type) => {
-  try {
-    let base64Data = base64String;
-    let mimeType = 'image/jpeg';
-    
-    if (base64String && base64String.includes(',')) {
-      const parts = base64String.split(',');
-      const header = parts[0];
-      base64Data = parts[1];
-      const mimeMatch = header.match(/data:([^;]+)/);
-      if (mimeMatch) {
-        mimeType = mimeMatch[1];
-      }
-    }
-    
-    if (!base64Data) {
-      throw new Error('No base64 data found');
-    }
-    
-    let fileExtension = 'jpg';
-    if (mimeType.includes('jpeg')) fileExtension = 'jpg';
-    else if (mimeType.includes('png')) fileExtension = 'png';
-    else if (mimeType.includes('gif')) fileExtension = 'gif';
-    else if (mimeType.includes('webp')) fileExtension = 'webp';
-    
-    const filename = `${userId}_${type}_${Date.now()}.${fileExtension}`;
-    const filepath = path.join(uploadDir, filename);
-    
-    const buffer = Buffer.from(base64Data, 'base64');
-    fs.writeFileSync(filepath, buffer);
-    
-    console.log(`✅ ${type} saved: ${filename}`);
-    
-    return `/uploads/${filename}`;
-  } catch (error) {
-    console.error(`Error saving ${type}:`, error);
-    return null;
-  }
+  return uploadBase64ToCloudinary(base64String, `synergy/${type}s`, `${type}_${userId}`);
 };
 
 // Generate JWT Tokens

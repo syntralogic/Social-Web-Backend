@@ -1,53 +1,10 @@
 const { prisma } = require('../config/database');
 const { ApiError } = require('../middleware/errorHandler.middleware');
-const fs = require('fs');
-const path = require('path');
-
-const uploadDir = path.join(process.cwd(), 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-  console.log('📁 Uploads directory created at:', uploadDir);
-}
+const { uploadBase64ToCloudinary } = require('../utils/cloudinary');
 
 const saveBase64Media = async (base64String, postId) => {
-  try {
-    let base64Data = base64String;
-    let mimeType = 'image/jpeg';
-    
-    if (base64String && base64String.includes(',')) {
-      const parts = base64String.split(',');
-      const header = parts[0];
-      base64Data = parts[1];
-      const mimeMatch = header.match(/data:([^;]+)/);
-      if (mimeMatch) {
-        mimeType = mimeMatch[1];
-      }
-    }
-    
-    if (!base64Data) {
-      throw new Error('No base64 data found');
-    }
-    
-    let fileExtension = 'jpg';
-    if (mimeType.includes('jpeg')) fileExtension = 'jpg';
-    else if (mimeType.includes('png')) fileExtension = 'png';
-    else if (mimeType.includes('gif')) fileExtension = 'gif';
-    else if (mimeType.includes('webp')) fileExtension = 'webp';
-    else if (mimeType.includes('mp4')) fileExtension = 'mp4';
-    
-    const filename = `${postId}_${Date.now()}.${fileExtension}`;
-    const filepath = path.join(uploadDir, filename);
-    
-    const buffer = Buffer.from(base64Data, 'base64');
-    fs.writeFileSync(filepath, buffer);
-    
-    console.log(`✅ Media saved: ${filename} (${(buffer.length / (1024 * 1024)).toFixed(2)}MB)`);
-    
-    return `/uploads/${filename}`;
-  } catch (error) {
-    console.error('Error saving base64 media:', error);
-    return null;
-  }
+  const isVideo = base64String.includes('data:video');
+  return uploadBase64ToCloudinary(base64String, 'synergy/posts', `post_${postId}`);
 };
 
 const transformPost = (post, isLiked = false) => {
@@ -347,18 +304,8 @@ const deletePost = async (req, res, next) => {
 
     if (!post) return next(new ApiError(404, 'Post not found'));
 
-    if (post.media && post.media.length > 0) {
-      for (const media of post.media) {
-        if (media.mediaUrl && !media.mediaUrl.startsWith('http')) {
-          const filename = path.basename(media.mediaUrl);
-          const filePath = path.join(uploadDir, filename);
-          if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath);
-            console.log('🗑️ Deleted file:', filename);
-          }
-        }
-      }
-    }
+    // Media now lives on Cloudinary, so there's no local file to clean up here.
+    // (Cloudinary assets can be pruned separately if needed.)
 
     await prisma.post.update({
       where: { id },
